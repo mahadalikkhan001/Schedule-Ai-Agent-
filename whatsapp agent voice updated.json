@@ -1,0 +1,555 @@
+{
+  "name": "whatsapp agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "7b779e2b-7b10-4ff6-9e1e-bf61172bbf0a",
+        "options": {}
+      },
+      "id": "1cae390f-a006-46bb-8580-8a9a3cc9d3fd",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -592,
+        -464
+      ],
+      "webhookId": "7b779e2b-7b10-4ff6-9e1e-bf61172bbf0a"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "1acdc590-49ce-4d1d-a33a-af3a98254787",
+              "leftValue": "={{ $json.body.data.messageType }}",
+              "rightValue": "audioMessage",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "0eaeca8e-e4e6-44f9-84fc-62c881748a82",
+              "leftValue": "",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "db48438d-c4f1-4578-a129-5d01c606006d",
+      "name": "If1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -368,
+        -640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://cst-evolution-api-3ffaaddf-57fb415e.cloud-station.app/chat/getBase64FromMediaMessage/{{ $json.body.instance }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: { key: $json.body.data.key }, convertToMp4: false }) }}",
+        "options": {}
+      },
+      "id": "6493a92b-4990-4561-9851-d88865a76ea1",
+      "name": "HTTP Request1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -160,
+        -464
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "29MGNnqc5pKKvTwp",
+          "name": "Evolution API key (ali)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nfor (const item of items) {\n  const base64Data = item.json.base64;\n\n  if (!base64Data) {\n    throw new Error('Base64 audio data is missing');\n  }\n\n  // Remove data URI prefix if present\n  const cleanBase64 = base64Data.replace(\n    /^data:audio\\/[^;]+;base64,/,\n    ''\n  );\n\n  // Convert Base64 to binary\n  const binaryData = Buffer.from(cleanBase64, 'base64');\n\n  // Attach binary data to the item\n  item.binary = item.binary || {};\n\n  item.binary.data = {\n    data: binaryData.toString('base64'),\n    mimeType: 'audio/ogg',\n    fileName: 'audio.ogg',\n    fileExtension: 'ogg'\n  };\n}\n\nreturn items;"
+      },
+      "id": "430f7dd7-214e-4422-a7a0-8bf337f281af",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        -464
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/audio/transcriptions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "groqApi",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "model",
+              "value": "whisper-large-v3"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a7f7fd89-b638-4abd-bcd3-5a3aa7cf3f1d",
+      "name": "HTTP Request2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        288,
+        -464
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "vwgBq9arTwt21tkC",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ ($json.text || $json.body?.data?.message?.conversation || $json.body?.data?.message?.extendedTextMessage?.text || '').trim() }}",
+        "options": {
+          "systemMessage": "=You are a helpful WhatsApp assistant that manages a Google Calendar. Use the calendar tools to create, list and delete events when asked. Current date and time: {{ $now.toISO() }}. Keep replies short."
+        }
+      },
+      "id": "81e228cb-6265-4684-a961-b20b54c55931",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        528,
+        -384
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "ae47320f-1f69-42f6-851e-ace95a23c322",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -224,
+        0
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lK045LWpzLaSiOcP",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').item.json.body.data.key.remoteJid }}",
+        "contextWindowLength": 100
+      },
+      "id": "b35f2f38-0d32-4203-92be-657c7d92ea24",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        144,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "imranalig56908@gmail.com",
+          "mode": "list",
+          "cachedResultName": "imranalig56908@gmail.com"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "id": "2a19103f-0770-4d52-b898-5c5c1ffa9bb0",
+      "name": "Create an event in Google Calendar",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [
+        1024,
+        -32
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vfByEsFE213Hsefq",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "imranalig56908@gmail.com",
+          "mode": "list",
+          "cachedResultName": "imranalig56908@gmail.com"
+        },
+        "timeMin": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('After', ``, 'string') }}",
+        "timeMax": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Before', ``, 'string') }}",
+        "options": {}
+      },
+      "id": "bed96165-09a3-46c5-be95-433f83399768",
+      "name": "Get many events in Google Calendar",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [
+        720,
+        -32
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vfByEsFE213Hsefq",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "imranalig56908@gmail.com",
+          "mode": "list",
+          "cachedResultName": "imranalig56908@gmail.com"
+        },
+        "eventId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Event_ID', ``, 'string') }}",
+        "options": {}
+      },
+      "id": "538f0bfd-d2fd-461c-954d-e2baab86c46c",
+      "name": "Delete an event in Google Calendar",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [
+        432,
+        -16
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vfByEsFE213Hsefq",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://cst-evolution-api-3ffaaddf-57fb415e.cloud-station.app/message/sendText/{{ $('Webhook').item.json.body.instance }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $('Webhook').item.json.body.data.key.remoteJid, text: $json.output }) }}",
+        "options": {}
+      },
+      "id": "b7f248ce-19ac-4052-b676-82dab8628853",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        816,
+        -288
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "29MGNnqc5pKKvTwp",
+          "name": "Evolution API key (ali)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($json.body.event || '').toLowerCase().replace('_', '.') }}",
+              "rightValue": "messages.upsert",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "id": "788d5641-39ac-4944-b49e-e6ac7ed0f0c6"
+            },
+            {
+              "leftValue": "={{ $json.body.data?.key?.fromMe === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              },
+              "id": "20e21246-c49d-4b8f-b13e-e28b3343d63e"
+            },
+            {
+              "leftValue": "={{ $json.body.data?.message?.conversation || $json.body.data?.message?.extendedTextMessage?.text || \"\" }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "id": "bc26d4b0-923e-4e35-ab39-9aad8054b812"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "ea188f34-3f9f-41f1-9ccd-a95f93bbd887",
+      "name": "Only Incoming Text Messages",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        -160,
+        -272
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "07306f43-7948-4f2f-9ce7-c070871bfcf7",
+              "leftValue": "={{ $json.body.data.key.remoteJidAlt }}",
+              "rightValue": "=923292526469@s.whatsapp.net",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b9dd7ef3-1f2a-495c-996e-2b6da18d03d7",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        128,
+        -272
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Only Incoming Text Messages",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many events in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete an event in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only Incoming Text Messages": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a4fed53f-98d9-4d8a-afd6-378f376eaf33",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "df10b74247e5b71d95b176a94283ca3e9e13fdab2806f09e16b94896e679aae1"
+  },
+  "nodeGroups": [],
+  "id": "H1slCMfeRFvzim79",
+  "tags": []
+}
